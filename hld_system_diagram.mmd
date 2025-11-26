@@ -1,66 +1,47 @@
-flowchart TB
-    subgraph "Application Layer"
-        API[API Services] --> |"OpenTelemetry\nSDK"| OtelColl
-        WebApp[Web Applications] --> |"OpenTelemetry\nSDK"| OtelColl
-        DB[(Databases)]
-        API --> DB
+
+```mermaid
+graph TD
+    subgraph "Application"
+        SpringBootApp["Spring Boot App (sample-app)"]
     end
 
-    subgraph "Instrumentation Layer"
-        OtelColl[OpenTelemetry\nCollector]
-        Promtail[Promtail\nLog Agent]
-        
-        API -.-> |"Logs"| Promtail
-        WebApp -.-> |"Logs"| Promtail
-        
-        OtelColl --> |"Metrics"| Prometheus
-        OtelColl --> |"Traces"| Tempo
-        Promtail --> Loki
+    subgraph "Telemetry Collection"
+        OtelCollector["OpenTelemetry Collector"]
     end
 
-    subgraph "Storage Layer"
-        Prometheus[(Prometheus\nTSDB)]
-        Loki[(Loki\nLogs Storage)]
-        Tempo[(Tempo\nTraces Storage)]
+    subgraph "Observability Backend"
+        Prometheus["Prometheus (Metrics)"]
+        Loki["Loki (Logs)"]
+        Tempo["Tempo (Traces)"]
+        Alertmanager["Alertmanager"]
     end
 
-    subgraph "Visualization Layer"
-        Grafana[Grafana Dashboard]
-        
-        Grafana --> Prometheus
-        Grafana --> Loki
-        Grafana --> Tempo
-        
-        subgraph "Dashboards"
-            APIDash[API Performance\nDashboard]
-            ErrorDash[Error Analysis\nDashboard]
-            SLODash[SLO Tracking\nDashboard]
-        end
-        
-        Grafana --- APIDash
-        Grafana --- ErrorDash
-        Grafana --- SLODash
+    subgraph "Visualization & Alerting"
+        Grafana["Grafana"]
+        Notifications["Notifications (Slack, PagerDuty)"]
     end
 
-    subgraph "Alerting & Response"
-        AlertManager[Alert Manager]
-        Prometheus --> AlertManager
-        AlertManager --> |"Notifications"| Engineers[Engineering Team]
-        AlertManager --> |"Triggers"| RunBooks[Automated\nRunbooks]
+    subgraph "User"
+        User["Developer / SRE"]
     end
 
-    %% Integration between systems
-    Prometheus -.-> |"Exemplar links\nto traces"| Tempo
-    Loki -.-> |"TraceID links\nto traces"| Tempo
-    
-    classDef app fill:#f9f,stroke:#333,stroke-width:1px
-    classDef collectors fill:#bbf,stroke:#333,stroke-width:1px
-    classDef storage fill:#ddd,stroke:#333,stroke-width:1px
-    classDef visualization fill:#bfb,stroke:#333,stroke-width:1px
-    classDef alerting fill:#fcb,stroke:#333,stroke-width:1px
-    
-    class API,WebApp,DB app
-    class OtelColl,Promtail collectors
-    class Prometheus,Loki,Tempo storage
-    class Grafana,APIDash,ErrorDash,SLODash visualization
-    class AlertManager,RunBooks,Engineers alerting
+    %% Data Flow
+    SpringBootApp -- "Logs (Loki Driver/Appender)" --> Loki
+    SpringBootApp -- "Metrics & Traces (OTLP)" --> OtelCollector
+
+    OtelCollector -- "Traces" --> Tempo
+    OtelCollector -- "Metrics" --> Prometheus
+
+    %% Visualization Flow
+    Prometheus --> Grafana
+    Loki --> Grafana
+    Tempo --> Grafana
+
+    %% Alerting Flow
+    Prometheus -- "Alerts" --> Alertmanager
+    Alertmanager -- "Notifications" --> Notifications
+
+    %% User Interaction
+    User -- "Views Dashboards, Logs, Traces" --> Grafana
+
+```
